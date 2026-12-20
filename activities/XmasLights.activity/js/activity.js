@@ -392,7 +392,7 @@ var app = new Vue({
 							color: dragset[index].color,
 							size: 40
 						});
-					} else if (vm.draggedItem[0]=="p" && dropped[0]=="p" && vm.dragged != dropped) {
+					} else if (vm.draggedItem[0]=="p" && dropped[0]=="p" && vm.draggedItem != dropped) {
 						// Reorder the pattern
 						let before = _findItemById(dropset, vm.draggedItem);
 						let item = dropset[before];
