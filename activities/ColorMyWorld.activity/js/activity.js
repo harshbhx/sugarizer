@@ -36,7 +36,7 @@ define([
 			});
 		});
 
-		var updateTitle=window.onresize=function(){
+		var loadState=function(){
 			activity.getDatastoreObject().getMetadata(function(error,metadata){
 				var d = new Date().getTime();
 				if (Math.abs(d-metadata.creation_time)>=2000){
@@ -46,6 +46,8 @@ define([
 					});
 				}
 			});
+		}
+		var updateTitle=window.onresize=function(){
 			var app_name=l10n.get('appname');
 			if (app_name == "{{appname}}") app_name = '';
 			var app_title=app_name.split('');
@@ -58,7 +60,10 @@ define([
 			persistent_title_div.innerHTML=html;
 			util.resize();
 		}
-		window.setTimeout(updateTitle,1000);
+		window.setTimeout(function(){
+			loadState();
+			updateTitle();
+		},1000);
 
 		var runButton = document.getElementById("run-button");
 		runButton.onclick = function () {
