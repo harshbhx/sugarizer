@@ -632,7 +632,8 @@ var ChessGame = {
             this.moves.pop();
           } else if (this.game_lost) {
             this.game_lost = false;
-            p4_jump_to_moveno(this.state, this.state.moveno - 1);
+            p4_jump_to_moveno(this.state, this.state.moveno - 2);
+            this.moves.pop();
             this.moves.pop();
           } else {
             p4_jump_to_moveno(this.state, this.state.moveno - 2);
