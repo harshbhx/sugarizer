@@ -325,7 +325,8 @@ define(["sugar-web/activity/activity","sugar-web/datastore", "sugar-web/env", "l
 					if (error==null && data!=null) {
 						data = JSON.parse(data);
 						userText.value = data.userText;
-						history = data.uHistory;
+						history = data.uHistory || [];
+						updateHistory();
 						generateCode(data.userText);
 					}
 				});
