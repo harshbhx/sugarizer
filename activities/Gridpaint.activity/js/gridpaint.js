@@ -232,4 +232,5 @@ function handleClearButton(){
 		fillPiece(i);
 		strokePiece(i);
 	}
+	savePos(selected);
 }
