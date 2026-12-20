@@ -259,7 +259,7 @@ define([
 
 		document.getElementById(11).addEventListener("click",function(){
 			changeMadebyUser=true;
-			editor.format('align','justify');
+			editor.format('align',false);
 		})
 		document.getElementById(12).addEventListener("click",function(){
 			changeMadebyUser=true;
