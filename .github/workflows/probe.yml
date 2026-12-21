@@ -1,0 +1,31 @@
+name: Activity probe (fork only)
+on:
+  push:
+    branches: ['ci/video-2212']
+    paths: ['rec/probe.js', '.github/workflows/probe.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+        include:
+          - { label: dev }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: llaske/sugarizer, ref: 12a9926912ee02af81d78ce35474d2d5f12b35c0, path: app }
+      - run: git -C app rev-parse HEAD && git -C app status --short | head
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: |
+          npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.49.1
+          [ ${{ matrix.browser }} = firefox ] && npx playwright install --with-deps firefox || google-chrome --version
+          (python3 -m http.server 8080 --directory app >server.log 2>&1 &) ; sleep 2
+      - run: node rec/probe.js
+        timeout-minutes: 15
+        env: { BROWSER: '${{ matrix.browser }}', LABEL: '${{ matrix.label }}', APP: '${{ github.workspace }}/app' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'probe-${{ matrix.browser }}', path: out }
