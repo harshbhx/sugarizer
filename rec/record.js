@@ -13,7 +13,7 @@ const toScreen = async (x, y) => { const o = await page.evaluate(() => window.mo
 const glide = async (tx, ty, ms = 700) => { const [sx, sy] = cur, n = Math.max(6, Math.round(ms / 25)), a = []; for (let i = 1; i <= n; i++) { const k = i / n, e = k * k * (3 - 2 * k); a.push('mousemove', Math.round(sx + (tx - sx) * e), Math.round(sy + (ty - sy) * e), 'sleep', '0.02'); } xd(...a); cur = [tx, ty]; };
 const mark = () => ev.push({ t: Date.now(), click: [...cur] });
 const at = async (x, y, ms) => { const p = await toScreen(x, y); await glide(p[0], p[1], ms); };
-const press = async () => { mark(); xd('mousedown', 1); await sleep(110); xd('mouseup', 1); };
+const press = async () => { mark(); xd('mousedown', 1); await sleep(260); xd('mouseup', 1); };
 const mid = async sel => { const b = await page.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 const clickSel = async (sel, hover = 350) => { await at(...await mid(sel)); await sleep(hover); await press(); };
 
@@ -79,12 +79,15 @@ async function xmas() {
   const ua = await page.evaluate(() => navigator.userAgent); log(ua, ver);
   const url = `${O}/${act.directory}/index.html?aid=check-1&a=${act.id}&n=${encodeURIComponent(act.name)}`;
   await page.goto(url); await sleep(6000); xd('mousemove', ...cur);
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'x11grab', '-draw_mouse', '1', '-framerate', '25', '-video_size', '1280x720', '-i', process.env.DISPLAY, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '12', OUT + '-raw.mkv'], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'info', '-nostats', '-f', 'x11grab', '-draw_mouse', '1', '-framerate', '25', '-video_size', '1280x720', '-i', process.env.DISPLAY, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '12', OUT + '-raw.mkv'], { stdio: ['pipe', 'inherit', 'pipe'] });
+  let fflog = ''; ff.stderr.on('data', d => { fflog += d; });
   await sleep(1500); let err;
   try { await (C === 'write' ? write() : xmas()); } catch (e) { err = e; console.error(e); }
   const end = Date.now(); await new Promise(r => { ff.on('close', r); ff.stdin.write('q'); });
   await ctx.close();
-  const dur = +execSync(`ffprobe -v error -show_entries format=duration -of csv=p=0 ${OUT}-raw.mkv`).toString(); const t0 = end - dur * 1000;
+  const dur = +execSync(`ffprobe -v error -show_entries format=duration -of csv=p=0 ${OUT}-raw.mkv`).toString(); // x11grab stamps frames with the wall clock and prints the first stamp, so rings and captions line up exactly
+  const sm = fflog.match(/Input #0, x11grab[\s\S]*?start: ([\d.]+)/); if (!sm) throw new Error('no start time\n' + fflog);
+  const t0 = +sm[1] * 1000; log('capture start vs old estimate, ms:', Math.round(t0 - (end - dur * 1000)));
   // ---- captions + click rings as ASS, drawn on an 80px band under the window
   const ts = ms => { ms = Math.max(0, ms); const cs = Math.round(ms / 10), p = n => String(n).padStart(2, '0'); return `${Math.floor(cs / 360000)}:${p(Math.floor(cs / 6000) % 60)}:${p(Math.floor(cs / 100) % 60)}.${p(cs % 100)}`; };
   const m = ua.match(/(Chrome|Firefox)\/(\d+)/), foot = `Sugarizer ${REFNAME}  |  ${m[1]} ${m[2]}`;
@@ -97,6 +100,7 @@ async function xmas() {
   execSync(`ffmpeg -y -loglevel error -i ${OUT}-raw.mkv -vf "pad=1280:800:0:0:color=0x202020,ass=${OUT}.ass,format=yuv420p" -c:v libx264 -profile:v high -level 4.0 -preset slow -crf 20 -movflags +faststart -an ${OUT}.mp4`, { stdio: 'inherit' });
   // stills from the final mp4, one near the end of each caption
   caps.forEach((c, i) => { const b = (i + 1 < caps.length ? caps[i + 1].t - t0 : dur * 1000) / 1000 - 0.25; execSync(`ffmpeg -y -loglevel error -ss ${b.toFixed(2)} -i ${OUT}.mp4 -frames:v 1 ${OUT}-f${String(i).padStart(2, '0')}.png`); });
+  ev.filter(e => e.click).forEach((e, i) => [-0.1, 0.12, 0.6].forEach((d, k) => { const t = (e.t - t0) / 1000 + d; execSync(`ffmpeg -y -loglevel error -ss ${t.toFixed(2)} -i ${OUT}.mp4 -frames:v 1 -vf scale=640:-2 ${OUT}-click${String(i).padStart(2, '0')}-${k}.png`); }));
   fs.unlinkSync(OUT + '-raw.mkv');
   log(execSync(`ffprobe -v error -show_entries stream=codec_name,pix_fmt,width,height:format=duration,size -of compact ${OUT}.mp4`).toString());
   if (err) process.exit(2);
