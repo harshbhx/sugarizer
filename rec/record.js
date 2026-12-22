@@ -25,7 +25,7 @@ async function write() {
   cap('Replace the welcome text with a long paragraph');
   const eb = await page.locator('.ql-editor').boundingBox(); await at(eb.x + 700, eb.y + 60); await sleep(300); await press(); await sleep(400);
   xd('key', 'ctrl+a'); await sleep(500); xd('key', 'BackSpace'); await sleep(500);
-  xd('type', '--delay', '22', 'Yesterday afternoon the schoolchildren collected extraordinary butterflies near the riverside, photographed them carefully, and wrote enthusiastic descriptions for their classmates. Afterwards everybody discussed the photographs, compared neighbouring gardens, and planned another adventurous expedition.');
+  xd('type', '--delay', '14', 'Yesterday afternoon the schoolchildren collected extraordinary butterflies near the riverside, photographed them carefully, and wrote enthusiastic descriptions for their classmates. ' + 'Yesterday afternoon the schoolchildren collected extraordinary butterflies near the riverside, photographed them carefully, and wrote enthusiastic descriptions for their classmates. '.repeat(2).trim());
   await sleep(700); let s = await st(); log('typed', s);
   cap('A new paragraph is left aligned: the right edge is uneven'); await sleep(3500);
   cap('Open the paragraph palette, click "Justify Center"');
@@ -40,7 +40,7 @@ async function write() {
 
 async function xmas() {
   const N = { 3: 'red', 64: 'yellow', 94: 'green', 124: 'blue' };
-  const icons = z => page.evaluate(z => { const zb = document.getElementById(z).getBoundingClientRect(); return [...document.querySelectorAll(`#${z} .padded-icon`)].map(e => { const b = e.getBoundingClientRect(); return { id: e.id, c: +(e.querySelector('svg').getAttribute('class') || '').replace('xo-color', ''), x: b.x + b.width / 2, y: b.y + b.height / 2, vis: b.top > zb.top && b.bottom < Math.min(zb.bottom, innerHeight) }; }); }, z);
+  const icons = z => page.evaluate(z => { const zb = document.getElementById(z).getBoundingClientRect(); return [...document.querySelectorAll(`#${z} .padded-icon`)].map(e => { const b = e.getBoundingClientRect(); return { id: e.id, c: +(e.querySelector('svg').getAttribute('class') || '').replace('xo-color', ''), x: b.x + b.width / 2, y: b.y + b.height / 2, dir: b.y + b.height / 2 < zb.top + 15 ? 4 : b.y + b.height / 2 > Math.min(zb.bottom, innerHeight) - 18 ? 5 : 0 }; }); }, z);
   const pat = () => icons('drop-colors-zone'); const order = async () => (await pat()).map(i => N[i.c] || i.c).join(', ');
   const drag = async (a, b) => { await at(a.x, a.y, 600); await sleep(200); mark(); xd('mousedown', 1); await sleep(120); await at(b.x, b.y, 900); await sleep(150); mark(); xd('mouseup', 1); await sleep(350); };
   cap('Open Xmas Lights'); await sleep(3000);
@@ -48,7 +48,14 @@ async function xmas() {
   cap('Clear the color pattern'); await clickSel('#delete-colors-button', 500); await sleep(900);
   cap('Drag 4 colors into the pattern: red, yellow, green, blue');
   const z = await page.locator('#drop-colors-zone').boundingBox(), free = { x: z.x + z.width * 0.6, y: z.y + z.height * 0.65 };
-  for (const c of [3, 64, 94, 124]) { let i, k = 0; while (!(i = (await icons('drag-colors-zone')).find(q => q.c === c)).vis && k++ < 15) { if (k === 1) { const d = await page.locator('#drag-colors-zone').boundingBox(); await at(d.x + d.width / 2, d.y + d.height / 2, 400); } xd('click', 5); await sleep(350); } await drag(i, free); }
+  for (const c of [3, 64, 94, 124]) {
+    const find = async () => (await icons('drag-colors-zone')).find(q => q.c === c);
+    let i = await find();
+    if (i.dir) { const d = await page.locator('#drag-colors-zone').boundingBox(); await at(d.x + d.width / 2, d.y + d.height / 2, 500); }
+    for (let k = 0; i.dir && k < 12; k++) { xd('click', i.dir); await sleep(500); i = await find(); }
+    if (i.dir) throw new Error('SETUP: color not visible ' + c);
+    await drag(i, free);
+  }
   const o0 = await order(); log('built', o0); if (o0 !== 'red, yellow, green, blue') throw new Error('SETUP: pattern is ' + o0);
   await at(free.x, free.y, 400); cap(`Pattern order: ${o0}`); await sleep(3500);
   let prev = o0; const seen = [o0];
