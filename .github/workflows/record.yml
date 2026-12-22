@@ -1,0 +1,66 @@
+name: Activity recording (fork only)
+on:
+  push:
+    branches: ['ci/video-2212']
+    paths: ['rec/record.js', 'rec/manual.js', '.github/workflows/record.yml']
+env: { SHA: 12a9926912ee02af81d78ce35474d2d5f12b35c0 }
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+        case: [write, xmas]
+        state: [before, after]
+        include:
+          - { case: write, state: after, fix: scratch/write-align-left-on-12a9926 }
+          - { case: xmas, state: after, fix: scratch/xmaslights-tap-reorder-on-12a9926 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.state == 'before' && 'llaske/sugarizer' || github.repository }}
+          ref: ${{ matrix.state == 'before' && '12a9926912ee02af81d78ce35474d2d5f12b35c0' || matrix.fix }}
+          fetch-depth: 2
+          path: app
+      - name: Show what is being recorded
+        run: |
+          git -C app log -1 --format='%H %s'; git -C app status --short
+          if [ ${{ matrix.state }} = after ]; then git -C app diff $SHA HEAD; else test "$(git -C app rev-parse HEAD)" = $SHA; fi
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb openbox xdotool ffmpeg dmz-cursor-theme fonts-dejavu-core >/dev/null
+          npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.49.1
+          if [ ${{ matrix.browser }} = firefox ]; then npx playwright install --with-deps firefox >/dev/null; fi
+          (python3 -m http.server 8080 --directory app >server.log 2>&1 &)
+      - name: Record
+        env:
+          BROWSER: ${{ matrix.browser }}
+          CASE: ${{ matrix.case }}
+          STATE: ${{ matrix.state }}
+          REFNAME: ${{ matrix.state == 'before' && 'dev 12a9926, unmodified' || 'dev 12a9926 + fix' }}
+          DISPLAY: ':99'
+          XCURSOR_THEME: DMZ-White
+          XCURSOR_SIZE: 40
+        run: |
+          (Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 &); sleep 2
+          (openbox >/dev/null 2>&1 &); sleep 1
+          node rec/record.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'rec-${{ matrix.case }}-${{ matrix.state }}-${{ matrix.browser }}', path: out }
+  manual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: llaske/sugarizer, ref: 12a9926912ee02af81d78ce35474d2d5f12b35c0, path: app }
+      - run: npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.49.1 && node rec/manual.js
+        env: { APP: '${{ github.workspace }}/app' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: manual, path: out }
